@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curadoria · ZFORCE PLAY</title>
+<h1>Curadoria de Anime Frame</h1>
+<p>Confira a cena, o título, o texto na imagem e a adequação ao público. Registre a fonte da permissão antes de aprovar.</p>
+<label>Cena <select id="candidate"></select></label>
+<p id="status" role="status"></p>
+<img id="preview" alt="Cena para curadoria" style="display:block;max-width:100%;max-height:55vh">
+<label>Fonte da permissão <input id="permission" type="url"></label>
+<label>Dificuldade <select id="difficulty"><option value="easy">Fácil</option><option value="medium">Média</option><option value="hard">Difícil</option></select></label>
+<button id="approve" disabled>Aprovar cena</button>
+<button id="reject" disabled>Retirar do catálogo</button>
+<button id="download" disabled>Exportar frame-catalog.json</button>
+<p>Depois da revisão, salve o arquivo exportado no repositório para publicar as cenas aprovadas.</p>
+<script src="./frame-admin.js" defer></script>
+</html>
