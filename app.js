@@ -187,7 +187,7 @@ let recent=[];try{const saved=JSON.parse(localStorage.getItem('zforce.music.rece
   try {
     const response = await fetch('./frame-catalog.json', {signal: AbortSignal.timeout(12000)});
     if (!response.ok) throw new Error('Catálogo indisponível');
-    pool = shuffle(await response.json());
+    pool = shuffle([...new Map((await response.json()).map(item => [item.image, item])).values()]);
   } catch {
     if (active()) {
       stage.textContent = 'Não foi possível carregar o catálogo.';
@@ -198,15 +198,14 @@ let recent=[];try{const saved=JSON.parse(localStorage.getItem('zforce.music.rece
     return;
   }
   if (!active()) return;
-  const used = new Set();
-  const key = item => (item.franchise || item.anime).toLowerCase();
-  const next = () => pool.find(item => !used.has(key(item)));
-  stage.textContent = next() ? '' : 'Ainda não há cenas liberadas para jogar.';
-  button.disabled = !next();
+  let previousAnime;
+  stage.textContent = pool.length ? pool.length + ' cenas disponíveis.' : 'Ainda não há cenas liberadas para jogar.';
+  button.disabled = !pool.length;
   button.onclick = async () => {
     button.disabled = true;
-    const item = next();
-    if (!item) return;
+    if (!pool.length) return;
+    const index = pool.findIndex(item => item.anime !== previousAnime);
+    const [item] = pool.splice(Math.max(index, 0), 1);
     stage.textContent = 'Carregando cena...';
     const image = new Image();
     image.alt = 'Cena misteriosa';
@@ -220,13 +219,12 @@ let recent=[];try{const saved=JSON.parse(localStorage.getItem('zforce.music.rece
       });
     } catch {
       if (!active()) return;
-      pool = pool.filter(candidate => candidate !== item);
-      stage.textContent = next() ? 'Cena indisponível. Tente outra rodada.' : 'Sem cenas disponíveis.';
-      button.disabled = !next();
+      stage.textContent = pool.length ? 'Cena indisponível. Tente outra rodada.' : 'Sem cenas disponíveis.';
+      button.disabled = !pool.length;
       return;
     }
     if (!active()) return;
-    used.add(key(item));
+    previousAnime = item.anime;
     stage.innerHTML = '<div class="music-timer" id="frameClock">20.0</div><progress id="frameBar" max="20" value="20"></progress><div id="frameImage"></div><button id="frameReveal">Revelar resposta</button><h2 id="frameAnswer" hidden></h2>';
     $('frameImage').append(image);
     const clock = $('frameClock');
@@ -245,8 +243,16 @@ let recent=[];try{const saved=JSON.parse(localStorage.getItem('zforce.music.rece
       $('frameReveal').disabled = true;
       $('frameAnswer').textContent = item.anime;
       $('frameAnswer').hidden = false;
-      button.textContent = 'Próxima rodada';
-      button.disabled = !next();
+      if (item.source) {
+        const credit = document.createElement('a');
+        credit.href = item.source;
+        credit.target = '_blank';
+        credit.rel = 'noopener noreferrer';
+        credit.textContent = 'Fonte da cena';
+        stage.append(credit);
+      }
+      button.textContent = pool.length ? 'Próxima rodada' : 'Todas as cenas foram sorteadas';
+      button.disabled = !pool.length;
     };
     tick();
   };
