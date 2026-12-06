@@ -325,6 +325,19 @@ function embeddedMusicRound(host, track, active) {
   }).catch(() => fail('Não foi possível carregar o player do YouTube.'));
 }
 
+const dubbedOpenings = [
+  ["Pokémon","Temos que Pegar","-PlAg8R9TG4"],
+  ["Digimon Adventure","Digimon Digitais","HbHLrBg2o8M"],
+  ["Yu Yu Hakusho","Sorriso Contagiante","OI5lQg0duhU"],
+  ["Os Cavaleiros do Zodíaco","Os Guardiões do Universo","Pj_Tx52sChc"],
+  ["Dragon Ball Z","Cha-La Head-Cha-La","yWgWhuN8wc4"],
+  ["Dragon Ball GT","Sorriso Resplandecente","SbAzrM95g7c"],
+  ["Sakura Card Captors","Abertura brasileira","YMQ2G6uoCPc"],
+  ["Sailor Moon","Abertura brasileira","-IRzh9GtNyg"],
+  ["Fly, o Pequeno Guerreiro","Abertura brasileira","4gCfysUhQic"],
+  ["Beyblade","Abertura brasileira","G1MNHF_rD5Q"],
+].map(([anime, title, video_id]) => ({anime, title, video_id, type: 'opening', dubbed: true}));
+
 async function musicOnline(){stop();const token=++requestId;panel.innerHTML='<h2>Anime Music · Catálogo online</h2><p>Carregando aberturas e encerramentos...</p>';let data;try{const res=await fetch('./music-catalog.json',{signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('HTTP '+res.status);data=await res.json();if(!Array.isArray(data))throw Error('Formato inválido')}catch{if(token!==requestId)return;panel.innerHTML='<h2>Catálogo indisponível</h2><button id="retryMusic">Tentar novamente</button><button id="localMusic">Arquivos autorizados</button>';$('retryMusic').onclick=musicOnline;$('localMusic').onclick=music;return}if(token!==requestId)return;const unique=new Map();
 for(const track of data){
   if(!track || !/^[A-Za-z0-9_-]{11}$/.test(track.video_id) ||
@@ -334,22 +347,24 @@ for(const track of data){
   const previous=unique.get(track.video_id);
   if(!previous || (track.view_count ?? 0)>(previous.view_count ?? 0))unique.set(track.video_id,track);
 }
-const tracks=shuffle([...unique.values()]), used=new Set();
+const tracks=shuffle([...unique.values()].filter(track => !dubbedOpenings.some(dubbed => dubbed.video_id === track.video_id)).concat(dubbedOpenings)), used=new Set();
 const classic=/^(dragon ball|naruto|saint seiya|yu yu hakusho|yuu yuu hakusho|pokemon|pokémon|digimon|inuyasha|sailor moon|bishoujo senshi sailor moon|cardcaptor sakura|cowboy bebop|neon genesis evangelion|shin seiki evangelion|rurouni kenshin|yu.gi.oh|trigun|captain tsubasa|bleach|death note|fullmetal alchemist)/i;const popular=/^(one piece|kimetsu no yaiba|demon slayer|jujutsu kaisen|shingeki no kyojin|attack on titan|boku no hero academia|my hero academia|chainsaw man|spy.x.family|hunter x hunter|haikyuu|one punch man|mob psycho|black clover|fairy tail|sword art online|tokyo ghoul|blue lock|frieren|sousou no frieren|dandadan|dan da dan|dr. stone|jojo|re:zero|solo leveling|ore dake level up)/i;
 const franchise=track=>{
+  if (track.dubbed) return 'dubbed:' + track.anime;
   const name=track.anime.toLowerCase().normalize('NFKC');
   return name.match(classic)?.[0] || name.match(popular)?.[0] ||
     name.split(/:\s| season | 2nd | 3rd | 4th /)[0].trim();
 };
 // Use the dataset's captured YouTube views as a track-level recognition signal.
 const category=track=>{
+  if (track.dubbed) return 'dubbed';
   const views=track.view_count ?? 0;
   const opening=track.type==='opening';
   if(classic.test(track.anime.trim()) && views >= (opening ? 1000000 : 5000000))return 'classic';
   if(popular.test(track.anime.trim()) && views >= (opening ? 3000000 : 10000000))return 'popular';
   return 'hard';
 };
-let recent=[];try{const saved=JSON.parse(localStorage.getItem('zforce.music.recent')||'[]');if(Array.isArray(saved))recent=saved}catch{}tracks.sort((a,b)=>Number(recent.includes(a.video_id))-Number(recent.includes(b.video_id)));panel.innerHTML='<h2>Anime Music · YouTube</h2><p id="youtubeAccount"><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Conferir conta Premium no YouTube</a> · Use o mesmo perfil do navegador. Se o player do jogo exibir anúncios, abra o mesmo vídeo no modo apresentador.</p><p id="catalogCount"></p><label for="musicCategory">Categoria</label><select id="musicCategory"><option value="classic">Clássicos</option><option value="popular">Mais conhecidos</option><option value="hard">Otaku Supremo</option></select><button id="drawTrack">Iniciar desafio</button><div id="trackHost"></div><button id="localMusic">Arquivos autorizados</button><p><a href="https://github.com/nonlooped/anime-op-ed-dataset" target="_blank" rel="noopener noreferrer">Fonte do catálogo</a></p>';const counts=()=>{const eligible=tracks.filter(t=>category(t)===$('musicCategory').value&&!used.has(franchise(t)));$('catalogCount').textContent=new Set(eligible.map(franchise)).size+' rodadas disponíveis nesta categoria'};$('musicCategory').onchange=counts;counts();$('drawTrack').onclick=()=>{const host=$('trackHost');host.replaceChildren();let i=tracks.findIndex(t=>category(t)===$('musicCategory').value&&!used.has(franchise(t)));if(i<0){host.textContent='Fim da rodada. Reinicie o modo para jogar novamente.';return}let t=tracks.splice(i,1)[0];used.add(franchise(t));counts();recent=[...recent.filter(x=>x!==t.video_id),t.video_id].slice(-100);try{localStorage.setItem('zforce.music.recent',JSON.stringify(recent))}catch{}$('drawTrack').textContent='Próxima rodada';const round=++ytRound;clearInterval(ytClock);if(ytPlayer){try{ytPlayer.destroy()}catch{}ytPlayer=null}embeddedMusicRound(host,t,()=>round===ytRound&&token===requestId)
+let recent=[];try{const saved=JSON.parse(localStorage.getItem('zforce.music.recent')||'[]');if(Array.isArray(saved))recent=saved}catch{}tracks.sort((a,b)=>Number(recent.includes(a.video_id))-Number(recent.includes(b.video_id)));panel.innerHTML='<h2>Anime Music · YouTube</h2><p id="youtubeAccount"><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Conferir conta Premium no YouTube</a> · Use o mesmo perfil do navegador. Se o player do jogo exibir anúncios, abra o mesmo vídeo no modo apresentador.</p><p id="catalogCount"></p><label for="musicCategory">Categoria</label><select id="musicCategory"><option value="classic">Clássicos</option><option value="popular">Mais conhecidos</option><option value="hard">Otaku Supremo</option><option value="dubbed">Aberturas dubladas · PT-BR</option></select><button id="drawTrack">Iniciar desafio</button><div id="trackHost"></div><button id="localMusic">Arquivos autorizados</button><p><a href="https://github.com/nonlooped/anime-op-ed-dataset" target="_blank" rel="noopener noreferrer">Fonte do catálogo</a></p>';const counts=()=>{const eligible=tracks.filter(t=>category(t)===$('musicCategory').value&&!used.has(franchise(t)));$('catalogCount').textContent=new Set(eligible.map(franchise)).size+' rodadas disponíveis nesta categoria'};$('musicCategory').onchange=counts;counts();$('drawTrack').onclick=()=>{const host=$('trackHost');host.replaceChildren();let i=tracks.findIndex(t=>category(t)===$('musicCategory').value&&!used.has(franchise(t)));if(i<0){host.textContent='Fim da rodada. Reinicie o modo para jogar novamente.';return}let t=tracks.splice(i,1)[0];used.add(franchise(t));counts();recent=[...recent.filter(x=>x!==t.video_id),t.video_id].slice(-100);try{localStorage.setItem('zforce.music.recent',JSON.stringify(recent))}catch{}$('drawTrack').textContent='Próxima rodada';const round=++ytRound;clearInterval(ytClock);if(ytPlayer){try{ytPlayer.destroy()}catch{}ytPlayer=null}embeddedMusicRound(host,t,()=>round===ytRound&&token===requestId)
 };$('localMusic').onclick=music}async function animeFrame(collection = 'popular', difficulty = 'all') {
   stop();
   const token = ++requestId;
