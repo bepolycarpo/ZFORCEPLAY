@@ -224,10 +224,19 @@ function embeddedMusicRound(host, track, active) {
   const state = $('musicState'), play = $('musicPlay'), answer = $('musicAnswer');
   const clock = $('musicTimer'), bar = $('musicProgress');
   let finished = false;
+  let playbackTimeout;
+  const watchPlayback = () => {
+    playbackTimeout ??= setTimeout(() => fail('O YouTube não iniciou a reprodução neste player.'), 12000);
+  };
+  const clearPlaybackWatch = () => {
+    clearTimeout(playbackTimeout);
+    playbackTimeout = undefined;
+  };
   const timeout = setTimeout(() => fail('O player do YouTube demorou a responder.'), 15000);
   function finish(message) {
     finished = true;
     clearTimeout(timeout);
+    clearPlaybackWatch();
     clearInterval(ytClock);
     ytPlayer?.pauseVideo?.();
     play.disabled = true;
@@ -246,18 +255,21 @@ function embeddedMusicRound(host, track, active) {
   $('musicExternal').onclick = () => {
     if (!active()) return;
     clearTimeout(timeout);
+    clearPlaybackWatch();
     stop();
     presenterMusicRound(host, track);
   };
   play.onclick = () => {
-    if (active() && !finished) ytPlayer?.playVideo();
+    if (!active() || finished) return;
+    watchPlayback();
+    ytPlayer?.playVideo();
   };
   youtubeAPI().then(YT => {
     if (!active() || finished) return;
     const frame = document.createElement('iframe');
     const url = new URL('https://www.youtube.com/embed/' + track.video_id);
     url.search = new URLSearchParams({
-      enablejsapi: '1', origin: location.origin, playsinline: '1', autoplay: '0', end: '15',
+      enablejsapi: '1', origin: location.origin, playsinline: '1', autoplay: '0',
     }).toString();
     frame.id = 'ytVideo';
     frame.title = 'Player do YouTube';
@@ -280,6 +292,7 @@ function embeddedMusicRound(host, track, active) {
           bar.value = 0;
           finish('Tempo encerrado! Qual é o anime?');
         } else if (data === YT.PlayerState.PLAYING) {
+          clearPlaybackWatch();
           state.textContent = 'Valendo! Descubra o anime.';
           ytClock = setInterval(() => {
             const remaining = Math.max(0, 15 - target.getCurrentTime());
@@ -292,6 +305,7 @@ function embeddedMusicRound(host, track, active) {
             }
           }, 100);
         } else if (data === YT.PlayerState.BUFFERING) {
+          watchPlayback();
           state.textContent = 'Carregando trecho…';
         }
       },
