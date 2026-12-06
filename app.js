@@ -176,10 +176,23 @@ let recent=[];try{const saved=JSON.parse(localStorage.getItem('zforce.music.rece
   play.disabled=false;
   state.textContent='Clique em reproduzir se o áudio não iniciar.';
   e.target.playVideo();
-},onStateChange:e=>{if(!active()||finished)return;if(!prepared){if(e.data===YT.PlayerState.PLAYING)e.target.pauseVideo();return}if(e.data===YT.PlayerState.PLAYING){started=true;state.textContent='Valendo! Descubra o anime.';clearInterval(ytClock);ytClock=setInterval(()=>{if(!active()||finished)return;const remaining=Math.max(0,15-e.target.getCurrentTime());clock.textContent=remaining.toFixed(1);bar.value=remaining;if(remaining<=0.1)finish()},100)}else if(e.data===YT.PlayerState.ENDED||(started&&e.target.getCurrentTime()>=14.8)){finish()}else{clearInterval(ytClock);if(e.data===YT.PlayerState.BUFFERING)state.textContent='Carregando trecho...'}},onError:fail,onAutoplayBlocked:()=>{if(active()&&prepared&&!finished)state.textContent='Clique em reproduzir para iniciar o desafio.'}}})}).catch(fail)};$('localMusic').onclick=music}async function animeFrame() {
+},onStateChange:e=>{if(!active()||finished)return;if(!prepared){if(e.data===YT.PlayerState.PLAYING)e.target.pauseVideo();return}if(e.data===YT.PlayerState.PLAYING){started=true;state.textContent='Valendo! Descubra o anime.';clearInterval(ytClock);ytClock=setInterval(()=>{if(!active()||finished)return;const remaining=Math.max(0,15-e.target.getCurrentTime());clock.textContent=remaining.toFixed(1);bar.value=remaining;if(remaining<=0.1)finish()},100)}else if(e.data===YT.PlayerState.ENDED||(started&&e.target.getCurrentTime()>=14.8)){finish()}else{clearInterval(ytClock);if(e.data===YT.PlayerState.BUFFERING)state.textContent='Carregando trecho...'}},onError:fail,onAutoplayBlocked:()=>{if(active()&&prepared&&!finished)state.textContent='Clique em reproduzir para iniciar o desafio.'}}})}).catch(fail)};$('localMusic').onclick=music}async function animeFrame(collection = 'popular', difficulty = 'all') {
   stop();
   const token = ++requestId;
-  panel.innerHTML = '<h2>Anime Frame</h2><p>De que anime é essa cena? Responda em voz alta!</p><button id="frameStart" disabled>Iniciar rodada</button><div id="frameStage" aria-live="polite">Carregando catálogo...</div>';
+  panel.innerHTML = '<h2>Anime Frame</h2><p>De que anime é essa cena? Responda em voz alta!</p><label for="frameCollection">Coleção</label> <select id="frameCollection"><option value="popular">Animes populares</option><option value="ghibli">Studio Ghibli</option></select> <label id="frameDifficultyLabel" for="frameDifficulty">Nível</label> <select id="frameDifficulty"><option value="all">Todos os níveis</option></select> <button id="frameStart" disabled>Iniciar rodada</button><div id="frameStage" aria-live="polite">Carregando catálogo...</div>';
+  const collectionMenu = $('frameCollection');
+  const difficultyMenu = $('frameDifficulty');
+  collectionMenu.value = collection;
+  for (const level of quizLevels) {
+    const option = document.createElement('option');
+    option.value = level.value;
+    option.textContent = level.label;
+    difficultyMenu.append(option);
+  }
+  difficultyMenu.value = difficulty;
+  difficultyMenu.hidden = $('frameDifficultyLabel').hidden = collection !== 'popular';
+  collectionMenu.onchange = () => animeFrame(collectionMenu.value);
+  difficultyMenu.onchange = () => animeFrame(collection, difficultyMenu.value);
   const stage = $('frameStage');
   const button = $('frameStart');
   const active = () => token === requestId;
@@ -187,13 +200,16 @@ let recent=[];try{const saved=JSON.parse(localStorage.getItem('zforce.music.rece
   try {
     const response = await fetch('./frame-catalog.json', {signal: AbortSignal.timeout(12000)});
     if (!response.ok) throw new Error('Catálogo indisponível');
-    pool = shuffle([...new Map((await response.json()).map(item => [item.image, item])).values()]);
+    const catalog = await response.json();
+    const items = catalog.filter(item => (item.collection || 'ghibli') === collection &&
+      (difficulty === 'all' || item.difficulty === difficulty));
+    pool = shuffle([...new Map(items.map(item => [item.image, item])).values()]);
   } catch {
     if (active()) {
       stage.textContent = 'Não foi possível carregar o catálogo.';
       button.disabled = false;
       button.textContent = 'Tentar novamente';
-      button.onclick = animeFrame;
+      button.onclick = () => animeFrame(collection, difficulty);
     }
     return;
   }
@@ -257,4 +273,4 @@ let recent=[];try{const saved=JSON.parse(localStorage.getItem('zforce.music.rece
     tick();
   };
 }
-function status(){$('status').textContent=navigator.onLine?'Online':'Offline'}window.addEventListener('online',status);window.addEventListener('offline',status);$('quiz').onclick=start;$('music').onclick=musicOnline;$('home').onclick=home;$('frame').onclick=animeFrame;home();status();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.error);
+function status(){$('status').textContent=navigator.onLine?'Online':'Offline'}window.addEventListener('online',status);window.addEventListener('offline',status);$('quiz').onclick=start;$('music').onclick=musicOnline;$('home').onclick=home;$('frame').onclick=()=>animeFrame();home();status();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.error);
