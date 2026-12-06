@@ -4,11 +4,31 @@ const $=id=>document.getElementById(id), panel=$('panel'); const questions=[["Qu
   { value: 'hard', label: 'Otaku Lendário (difícil)', points: 300 },
 ];
 
+const quizHistoryKey = 'zforce.quiz.drawn';
+const quizDuplicateAliases = new Map([
+  [50, 40], // Gaara enfrenta Rock Lee no Exame Chunin.
+  [54, 2], // Drive Shoot é a técnica de Tsubasa.
+]);
+const quizCanonicalQuestion = new Map(
+  [...quizDuplicateAliases].map(([duplicate, original]) => [
+    questions[duplicate][0], questions[original][0],
+  ])
+);
+
+function readQuizHistory() {
+  const drawn = JSON.parse(localStorage.getItem(quizHistoryKey) ?? '[]');
+  const legacy = JSON.parse(localStorage.getItem('zforce.quiz.seen') ?? '[]');
+  if (!Array.isArray(drawn) || !Array.isArray(legacy)) throw new Error('Histórico inválido');
+  return new Set([...drawn, ...legacy].map(question => quizCanonicalQuestion.get(question) ?? question));
+}
+
 function start() {
   requestId++;
   stop();
+  const token = requestId;
   const pools = new Map(quizLevels.map(level => [level.value, []]));
   questions.forEach((question, index) => {
+    if (quizDuplicateAliases.has(index)) return;
     const difficulty = hard.has(index) ? 'hard' : easy.has(index) ? 'easy' : 'medium';
     pools.get(difficulty).push(question);
   });
@@ -32,21 +52,69 @@ function start() {
     select.append(option);
   }
 
+  let drawing = false;
+  const available = (difficulty, history) =>
+    pools.get(difficulty).filter(([question]) => !history.has(question));
+
   function updateStatus() {
-    const remaining = pools.get(select.value).length;
+    if (!navigator.locks) {
+      $('quizStatus').textContent = 'Abra o quiz em um navegador atualizado para salvar o histórico entre abas.';
+      draw.disabled = true;
+      return;
+    }
+    let remaining;
+    try {
+      remaining = available(select.value, readQuizHistory()).length;
+    } catch {
+      $('quizStatus').textContent = 'Histórico indisponível. O sorteio está pausado para evitar repetições.';
+      draw.disabled = true;
+      return;
+    }
+    if (!remaining) {
+      $('quizStatus').textContent = 'Todas as perguntas deste nível já foram sorteadas.';
+      draw.disabled = true;
+      return;
+    }
     $('quizStatus').textContent = `XP ${score} · ${remaining} ${remaining === 1 ? 'pergunta disponível' : 'perguntas disponíveis'} neste nível.`;
-    draw.disabled = remaining === 0;
+    draw.disabled = drawing;
   }
 
   select.onchange = () => {
     round.replaceChildren();
     updateStatus();
   };
-  draw.onclick = () => {
-    const pool = pools.get(select.value);
-    if (!pool.length) return;
-    const level = quizLevels.find(level => level.value === select.value);
-    const [[question, correct, ...wrong]] = pool.splice(Math.floor(Math.random() * pool.length), 1);
+  draw.onclick = async () => {
+    if (drawing || draw.disabled) return;
+    drawing = true;
+    draw.disabled = true;
+    const difficulty = select.value;
+    select.disabled = true;
+    let item;
+    try {
+      item = await navigator.locks.request(quizHistoryKey, () => {
+        if (token !== requestId) return;
+        const history = readQuizHistory();
+        const pool = available(difficulty, history);
+        if (!pool.length) return;
+        const selected = pool[Math.floor(Math.random() * pool.length)];
+        history.add(selected[0]);
+        localStorage.setItem(quizHistoryKey, JSON.stringify([...history]));
+        return selected;
+      });
+    } catch {
+      $('quizStatus').textContent = 'Não foi possível salvar o histórico. Nenhuma pergunta foi exibida.';
+      return;
+    } finally {
+      drawing = false;
+      select.disabled = false;
+    }
+    if (token !== requestId) return;
+    if (!item) {
+      updateStatus();
+      return;
+    }
+    const level = quizLevels.find(level => level.value === difficulty);
+    const [question, correct, ...wrong] = item;
     round.innerHTML = '<h2 id="question"></h2><div id="options"></div><p id="feedback" aria-live="polite"></p>';
     $('question').textContent = question;
     const options = $('options');
