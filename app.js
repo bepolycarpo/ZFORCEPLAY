@@ -218,7 +218,7 @@ function embeddedMusicRound(host, track, active) {
       <div class="music-video" id="musicVideoHost"></div>
       <button id="musicPlay" disabled>Reproduzir trecho</button>
       <button id="musicReveal">Revelar resposta</button>
-      <button id="musicExternal">Usar este vídeo no modo apresentador</button>
+      <button id="musicExternal">Preparar este vídeo para o modo apresentador</button>
       <p id="musicAnswer" hidden></p>
     </div>`;
   const state = $('musicState'), play = $('musicPlay'), answer = $('musicAnswer');
@@ -264,19 +264,19 @@ function embeddedMusicRound(host, track, active) {
     watchPlayback();
     ytPlayer?.playVideo();
   };
+  const frame = document.createElement('iframe');
+  const url = new URL('https://www.youtube.com/embed/' + track.video_id);
+  url.search = new URLSearchParams({
+    enablejsapi: '1', origin: location.origin, playsinline: '1', autoplay: '0', end: '15',
+  }).toString();
+  frame.id = 'ytVideo';
+  frame.title = 'Player do YouTube';
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  frame.src = url.href;
+  $('musicVideoHost').append(frame);
   youtubeAPI().then(YT => {
     if (!active() || finished) return;
-    const frame = document.createElement('iframe');
-    const url = new URL('https://www.youtube.com/embed/' + track.video_id);
-    url.search = new URLSearchParams({
-      enablejsapi: '1', origin: location.origin, playsinline: '1', autoplay: '0',
-    }).toString();
-    frame.id = 'ytVideo';
-    frame.title = 'Player do YouTube';
-    frame.referrerPolicy = 'strict-origin-when-cross-origin';
-    frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-    frame.src = url.href;
-    $('musicVideoHost').append(frame);
     ytPlayer = new YT.Player(frame, {events: {
       onReady() {
         if (!active() || finished) return;
@@ -349,7 +349,7 @@ const category=track=>{
   if(popular.test(track.anime.trim()) && views >= (opening ? 3000000 : 10000000))return 'popular';
   return 'hard';
 };
-let recent=[];try{const saved=JSON.parse(localStorage.getItem('zforce.music.recent')||'[]');if(Array.isArray(saved))recent=saved}catch{}tracks.sort((a,b)=>Number(recent.includes(a.video_id))-Number(recent.includes(b.video_id)));panel.innerHTML='<h2>Anime Music · YouTube</h2><label for="musicPlayback">Reprodução</label> <select id="musicPlayback"><option value="embed">Reproduzir dentro do jogo</option><option value="presenter">Apresentador · YouTube no navegador</option></select><p id="youtubeAccount"><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Conferir conta Premium no YouTube</a> · Use o mesmo perfil do navegador. Se o player do jogo exibir anúncios, abra o mesmo vídeo no modo apresentador.</p><p id="catalogCount"></p><label for="musicCategory">Categoria</label><select id="musicCategory"><option value="classic">Clássicos</option><option value="popular">Mais conhecidos</option><option value="hard">Otaku Supremo</option></select><button id="drawTrack">Iniciar desafio</button><div id="trackHost"></div><button id="localMusic">Arquivos autorizados</button><p><a href="https://github.com/nonlooped/anime-op-ed-dataset" target="_blank" rel="noopener noreferrer">Fonte do catálogo</a></p>';const counts=()=>{const eligible=tracks.filter(t=>category(t)===$('musicCategory').value&&!used.has(franchise(t)));$('catalogCount').textContent=new Set(eligible.map(franchise)).size+' rodadas disponíveis nesta categoria'};$('musicCategory').onchange=counts;counts();$('drawTrack').onclick=()=>{const host=$('trackHost');host.replaceChildren();let i=tracks.findIndex(t=>category(t)===$('musicCategory').value&&!used.has(franchise(t)));if(i<0){host.textContent='Fim da rodada. Reinicie o modo para jogar novamente.';return}let t=tracks.splice(i,1)[0];used.add(franchise(t));counts();recent=[...recent.filter(x=>x!==t.video_id),t.video_id].slice(-100);try{localStorage.setItem('zforce.music.recent',JSON.stringify(recent))}catch{}$('drawTrack').textContent='Próxima rodada';const round=++ytRound;clearInterval(ytClock);if(ytPlayer){try{ytPlayer.destroy()}catch{}ytPlayer=null}if($('musicPlayback').value==='presenter'){presenterMusicRound(host,t);return}embeddedMusicRound(host,t,()=>round===ytRound&&token===requestId)
+let recent=[];try{const saved=JSON.parse(localStorage.getItem('zforce.music.recent')||'[]');if(Array.isArray(saved))recent=saved}catch{}tracks.sort((a,b)=>Number(recent.includes(a.video_id))-Number(recent.includes(b.video_id)));panel.innerHTML='<h2>Anime Music · YouTube</h2><p id="youtubeAccount"><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Conferir conta Premium no YouTube</a> · Use o mesmo perfil do navegador. Se o player do jogo exibir anúncios, abra o mesmo vídeo no modo apresentador.</p><p id="catalogCount"></p><label for="musicCategory">Categoria</label><select id="musicCategory"><option value="classic">Clássicos</option><option value="popular">Mais conhecidos</option><option value="hard">Otaku Supremo</option></select><button id="drawTrack">Iniciar desafio</button><div id="trackHost"></div><button id="localMusic">Arquivos autorizados</button><p><a href="https://github.com/nonlooped/anime-op-ed-dataset" target="_blank" rel="noopener noreferrer">Fonte do catálogo</a></p>';const counts=()=>{const eligible=tracks.filter(t=>category(t)===$('musicCategory').value&&!used.has(franchise(t)));$('catalogCount').textContent=new Set(eligible.map(franchise)).size+' rodadas disponíveis nesta categoria'};$('musicCategory').onchange=counts;counts();$('drawTrack').onclick=()=>{const host=$('trackHost');host.replaceChildren();let i=tracks.findIndex(t=>category(t)===$('musicCategory').value&&!used.has(franchise(t)));if(i<0){host.textContent='Fim da rodada. Reinicie o modo para jogar novamente.';return}let t=tracks.splice(i,1)[0];used.add(franchise(t));counts();recent=[...recent.filter(x=>x!==t.video_id),t.video_id].slice(-100);try{localStorage.setItem('zforce.music.recent',JSON.stringify(recent))}catch{}$('drawTrack').textContent='Próxima rodada';const round=++ytRound;clearInterval(ytClock);if(ytPlayer){try{ytPlayer.destroy()}catch{}ytPlayer=null}embeddedMusicRound(host,t,()=>round===ytRound&&token===requestId)
 };$('localMusic').onclick=music}async function animeFrame(collection = 'popular', difficulty = 'all') {
   stop();
   const token = ++requestId;
