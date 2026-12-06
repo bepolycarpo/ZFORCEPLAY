@@ -16,10 +16,11 @@ async function curateFrames() {
     })
   );
   const catalog = new Map(published.map(item => [item.image, item]));
-  for (const [index, item] of candidates.entries()) {
+  const entries = [...new Map([...published, ...candidates].map(item => [item.image, item])).values()];
+  for (const [index, item] of entries.entries()) {
     selector.add(new Option(item.anime + ' · ' + (index + 1), index));
   }
-  const selected = () => candidates[Number(selector.value)];
+  const selected = () => entries[Number(selector.value)];
   function refresh() {
     const item = selected();
     const saved = catalog.get(item.image);
